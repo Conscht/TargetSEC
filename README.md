@@ -255,7 +255,9 @@ stages of this work; to the AI and Intelligent Systems chair of Prof. Gerard de 
 University of Potsdam for obtaining the MSP-Podcast licence; and to Jiarui Hai for academic
 discussion and guidance through the later phases of the project.
 
-## Citation
+## Reference
+
+If you find the code useful for your research, please consider citing:
 
 ```bibtex
 @article{auga2026targetsec,
