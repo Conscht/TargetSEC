@@ -38,9 +38,8 @@ for c in range(1, 8):
 
 svg = (f'{BEGIN}\n  <svg class="wave" viewBox="0 0 {W} {H}" role="img" '
        f'xmlns="http://www.w3.org/2000/svg"\n'
-       f'       aria-label="One utterance converted to all seven arousal levels, '
-       f'drawn as amplitude envelopes growing from calm on the left to activated '
-       f'on the right.">\n    '
+       f'       aria-label="Waveform envelopes for one utterance converted to seven '
+       f'target arousal levels, from calm to highly activated.">\n    '
        + "\n    ".join(paths) + f'\n  </svg>\n  {END}')
 
 p = os.path.join(ROOT, "docs", "index.html")
