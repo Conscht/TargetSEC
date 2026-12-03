@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Regenerate TargetSEC converted audios for selected arousal classes (e.g., 1,4,7),
-and write metadata that maps each generated file back to the GT wav filename.
+Regenerate TargetSEC conversions at selected arousal levels using Train prototypes.
+Metadata maps each generated file to its source WAV.
 
 Usage examples:
   # regenerate ALL Test1 utterances, only classes 1/4/7
-  python regenerate_selected_arousals.py \
+  python -m tools.regenerate_selected_arousals \
     --save_root eval_outputs/regenerate_test1_gs07_sel147 \
     --classes 1 4 7
 
   # regenerate ONLY one specific GT file
-  python regenerate_selected_arousals.py \
+  python -m tools.regenerate_selected_arousals \
     --save_root eval_outputs/regenerate_one_0003_0442 \
     --classes 1 4 7 \
     --target_wav MSP-PODCAST-0003-0442.wav
@@ -35,6 +35,7 @@ from src.synthesizer_style_module import SynthesizerLightningModule
 from src.decoder.decoder import Generator, MultiPeriodDiscriminator
 from src.diffusion_module_fixed import DiffusionLightningModule
 from src.decoder.decoder_modules import broadcast_embeddings
+from processing.emotion_prototypes import load_train_prototypes
 
 
 # -----------------------------
@@ -164,14 +165,6 @@ def collate_meta(batch: List[Dict[str, Any]]) -> Dict[str, Any]:
 # -----------------------------
 # Emotion embedding bank
 # -----------------------------
-def load_emotion_embeddings_split(embedding_dir: str, split: str = "Test1") -> Dict[int, np.ndarray]:
-    out = {}
-    split_path = os.path.join(embedding_dir, split)
-    for c in range(1, 8):
-        out[c] = np.load(os.path.join(split_path, f"{c}.npy"))
-    return out
-
-
 def build_emo_bank(emotion_embeddings: Dict[int, np.ndarray], device: torch.device) -> torch.Tensor:
     emo_bank = torch.stack([torch.tensor(emotion_embeddings[c]) for c in range(1, 8)], dim=0).to(device)
     if emo_bank.ndim == 2:
@@ -190,7 +183,7 @@ def main():
     parser.add_argument("--classes", type=int, nargs="+", default=[1, 4, 7], help="Target classes to generate (subset of 1..7)")
     parser.add_argument("--audio_dir", type=str, default=DEFAULT_AUDIO_DIR)
     parser.add_argument("--meta_test", type=str, default=DEFAULT_META_TEST)
-    parser.add_argument("--emo_dir", type=str, default=DEFAULT_EMO_DIR)
+    parser.add_argument("--emo_dir", default=DEFAULT_EMO_DIR, help="Root containing Train/1.npy through Train/7.npy.")
 
     parser.add_argument("--checkpoint_synth", type=str, default=DEFAULT_CHECKPOINT_SYNTH)
     parser.add_argument("--checkpoint_ldm", type=str, default=DEFAULT_CHECKPOINT_LDM)
@@ -211,19 +204,20 @@ def main():
     pl.seed_everything(1234)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    emo_np = load_train_prototypes(args.emo_dir)
+    emo_bank = build_emo_bank(emo_np, device=device)
+
     os.makedirs(args.save_root, exist_ok=True)
     meta_path = os.path.join(args.save_root, "metadata.jsonl")
-
     wav_root = os.path.join(args.save_root, "wav")
-    os.makedirs(wav_root, exist_ok=True)
+    if os.path.lexists(wav_root):
+        raise FileExistsError(f"Audio output already exists at {wav_root}. Use a fresh --save_root.")
+    with open(meta_path, "x"):
+        pass
     for c in classes:
         os.makedirs(os.path.join(wav_root, f"class_{c}"), exist_ok=True)
 
     sr = CONFIG_SYNTH["data"]["sampling_rate"]
-
-    # emotion bank (7,1,D)
-    emo_np = load_emotion_embeddings_split(args.emo_dir, split="Test1")
-    emo_bank = build_emo_bank(emo_np, device=device)
 
     # load models
     pretrained_style_encoder = MelStyleEncoder(style_config)
@@ -317,6 +311,7 @@ def main():
                     "gt_wav_name": wav_name,
                     "gt_wav_path": wav_path,
                     "class": int(c),
+                    "prototype_bank": "Train",
                     "generated_wav_path": out_path,
                     "checkpoint_ldm": args.checkpoint_ldm,
                     "checkpoint_synth": args.checkpoint_synth,

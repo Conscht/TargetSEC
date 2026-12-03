@@ -22,6 +22,7 @@ from src.emotion.emotion_encoder import process_func
 
 # IMPORTANT: rescale_noise_cfg lives in your diffusion_utils
 from processing.diffusion_utils import rescale_noise_cfg
+from processing.emotion_prototypes import load_train_prototypes
 
 
 # -----------------------------
@@ -34,12 +35,6 @@ def parse_csv_list(x, cast=float):
     x = x.replace(",", " ").split()
     return [cast(v) for v in x]
 
-def load_emotion_embeddings_split(embedding_dir: str, split: str = "Test2") -> dict:
-    out = {}
-    split_path = os.path.join(embedding_dir, split)
-    for c in range(1, 8):
-        out[c] = np.load(os.path.join(split_path, f"{c}.npy"))
-    return out
 
 def build_emo_bank(emotion_embeddings: dict, device: torch.device) -> torch.Tensor:
     emo_bank = torch.stack([torch.tensor(emotion_embeddings[c]) for c in range(1, 8)], dim=0).to(device)
@@ -66,7 +61,7 @@ def choose_subset_indices(n_total: int, n_keep: int, seed: int):
 def eval_setting(
     *,
     device,
-    test_loader,
+    dev_loader,
     emo_bank,
     synthesizer,
     ldm,
@@ -99,12 +94,8 @@ def eval_setting(
         for c in range(1, 8):
             os.makedirs(os.path.join(wav_root, f"class_{c}"), exist_ok=True)
 
-    # we want a stable subset across settings
-    # -> first count total, then pick subset indices
-    # NOTE: this requires one pass to count; cheap compared to full synthesis.
-    total = 0
-    for _ in test_loader:
-        total += 1
+    # Keep the same random Development subset for every setting.
+    total = len(dev_loader)
     keep = choose_subset_indices(total, min(n_utts, total), seed=subset_seed)
 
     # set inference hyperparams on the LDM config (used by forward())
@@ -131,7 +122,7 @@ def eval_setting(
 
     # run
     processed = 0
-    for batch_idx, batch in enumerate(test_loader):
+    for batch_idx, batch in enumerate(dev_loader):
         if batch_idx not in keep:
             continue
 
@@ -187,6 +178,8 @@ def eval_setting(
                 rec = {
                     "utt_idx": int(batch_idx),
                     "class": int(c),
+                    "source_split": "Development",
+                    "prototype_bank": "Train",
                     "steps": int(steps),
                     "guidance": float(guidance),
                     "k": float(k_rescale),
@@ -219,6 +212,8 @@ def eval_setting(
     global_mse = mse_global / max(1, n_global)
 
     return {
+        "source_split": "Development",
+        "prototype_bank": "Train",
         "steps": int(steps),
         "guidance": float(guidance),
         "k": float(k_rescale),
@@ -244,8 +239,11 @@ def main():
     ap.add_argument("--guidance", type=str, required=True)  # e.g. "3,4"
     ap.add_argument("--k", type=str, default="0.7")         # e.g. "0.3,0.7,0.9"
 
-    ap.add_argument("--emotion_embedding_dir", type=str, required=True)
-    ap.add_argument("--split", type=str, default="Test2")
+    ap.add_argument("--emotion_embedding_dir", required=True, help="Root containing Train/1.npy through Train/7.npy.")
+    ap.add_argument(
+        "--split", type=str.lower, choices=("dev",), default="dev",
+        help="Source audio for the grid search. Tuning uses Development audio with Train prototypes.",
+    )
 
     ap.add_argument("--checkpoint_synth", type=str, required=True)
     ap.add_argument("--checkpoint_ldm", type=str, required=True)
@@ -265,7 +263,7 @@ def main():
     k_list = parse_csv_list(args.k, cast=float)
 
     # ---- load embeddings ----
-    emo_dict = load_emotion_embeddings_split(args.emotion_embedding_dir, split=args.split)
+    emo_dict = load_train_prototypes(args.emotion_embedding_dir)
     emo_bank = build_emo_bank(emo_dict, device=device)  # (7,1,D)
 
     # ---- style encoder ----
@@ -333,22 +331,26 @@ def main():
         p.requires_grad = False
 
     # ---- loader ----
-    test_loader = test_create_data_loader(batch_size=1)
+    dev_loader = test_create_data_loader(batch_size=1, split=args.split)
 
     # ---- run grid ----
     os.makedirs(args.save_dir, exist_ok=True)
+    if os.listdir(args.save_dir):
+        ap.error(f"--save_dir {args.save_dir!r} contains a previous run. Choose a new output directory.")
     results_path = os.path.join(args.save_dir, "results.json")
     all_results = []
+    with open(results_path, "x") as f:
+        json.dump(all_results, f)
 
     for (steps, guidance, k) in product(steps_list, guidance_list, k_list):
         run_name = f"steps{steps}_g{guidance}_k{k}"
         run_dir = os.path.join(args.save_dir, run_name)
 
-        print(f"\n=== RUN {run_name} (n_utts={args.n_utts}, split={args.split}) ===")
+        print(f"\n=== RUN {run_name} (n_utts={args.n_utts}, source=Development, prototypes=Train) ===")
 
         out = eval_setting(
             device=device,
-            test_loader=test_loader,
+            dev_loader=dev_loader,
             emo_bank=emo_bank,
             synthesizer=synthesizer,
             ldm=ldm,

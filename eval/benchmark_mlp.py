@@ -9,6 +9,7 @@ import pytorch_lightning as pl
 # --- IMPORTS ---
 from src.Style.style_encoder import MelStyleEncoder
 from config.stylespeech_model_config import style_config
+from processing.emotion_prototypes import load_train_prototypes
 from src.synthesizer_style_module import SynthesizerLightningModule
 from src.decoder.decoder import Generator, MultiPeriodDiscriminator
 from src.dataset import test_create_data_loader
@@ -75,14 +76,6 @@ config_synth = {
 # -----------------------------
 # Helpers
 # -----------------------------
-def load_emotion_embeddings_split(embedding_dir: str, split: str = "Test1") -> dict:
-    import numpy as np
-    out = {}
-    split_path = os.path.join(embedding_dir, split)
-    for c in range(1, 8):
-        out[c] = np.load(os.path.join(split_path, f"{c}.npy"))
-    return out
-
 def build_emo_bank(emotion_embeddings: dict, device: torch.device) -> torch.Tensor:
     emo_bank = torch.stack([torch.tensor(emotion_embeddings[c]) for c in range(1, 8)], dim=0).to(device)
     if emo_bank.ndim == 2:
@@ -103,18 +96,25 @@ def get_pred_arousal(y_hat_audio: torch.Tensor, device: torch.device) -> torch.T
 if __name__ == "__main__":
     pl.seed_everything(1234)
 
+    emotion_embeddings = load_train_prototypes(emotion_embedding_dir)
+
     # ---- output dirs ----
     os.makedirs(SAVE_ROOT, exist_ok=True)
     meta_path = os.path.join(SAVE_ROOT, "metadata.jsonl")
     if SAVE_WAV:
         wav_root = os.path.join(SAVE_ROOT, "wav")
+        if os.path.lexists(wav_root):
+            raise FileExistsError(f"Audio output already exists at {wav_root}. Use a fresh --save_root.")
+        try:
+            with open(meta_path, "x"):
+                pass
+        except FileExistsError as exc:
+            raise FileExistsError(f"Metadata already exists at {meta_path}. Use a fresh --save_root.") from exc
         for c in range(1, 8):
             os.makedirs(os.path.join(wav_root, f"class_{c}"), exist_ok=True)
 
     sr = config_synth["data"]["sampling_rate"]
 
-    # ---- load embeddings ----
-    emotion_embeddings = load_emotion_embeddings_split(emotion_embedding_dir, split="Test1")
     emo_bank = build_emo_bank(emotion_embeddings, device=device)
 
     targets = (torch.arange(1, 8, device=device, dtype=torch.float32) - 1.0) / 6.0
@@ -243,6 +243,7 @@ if __name__ == "__main__":
                     "class": emotion_class,
                     "target_arousal": float(targets[i].item()),
                     "pred_arousal": float(pred_ar[i].item()),
+                    "prototype_bank": "Train",
                     "abs_err": float(mae_vec[i].item()),
                     "sq_err": float(mse_vec[i].item()),
                     "model_type": "MLP",

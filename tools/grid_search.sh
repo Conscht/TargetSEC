@@ -24,9 +24,10 @@ conda activate emoldm
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export MKL_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
-srun --cpu-bind=cores python grid_search.py \
+srun --cpu-bind=cores python -m tools.grid_search \
   --save_dir eval_grid_ser \
   --n_utts 1000 \
+  --split dev \
   --steps 25,50,100 \
   --guidance 2,3,4 \
   --k 0.3,0.7,0.9 \

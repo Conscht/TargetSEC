@@ -21,6 +21,10 @@ conditioned on speaker identity and continuous target arousal. The decoder is ne
 
 Full MSP-Podcast Test1: 16,903 utterances x 7 target levels = 118,321 conversions per system.
 
+The archived TargetSEC and learned-prior ablation results below used Test1-derived arousal prototypes
+at inference. The current evaluators load the Train prototype bank. Full results under that protocol
+are pending.
+
 | System | Dur. pred. | WVMOS | WER | *L*<sub>mse</sub> | *L*<sub>abs</sub> | IEMOCAP rho |
 |---|---|---|---|---|---|---|
 | EmoConv-Diff | no | 2.56 | – | 0.072 | 21.0% | – |
@@ -81,9 +85,9 @@ speaker embedding (512-dim)
 style vector (128-dim)  ->  HiFi-GAN decoder  ->  waveform
 ```
 
-Target emotion embeddings are top-20% class averages per arousal level. Because only the prior is
-retrained, any other continuous or discrete style conditioning can be swapped in without touching
-the synthesis backbone.
+The current evaluator uses top-20% class averages from the Train partition as target emotion embeddings.
+Because only the prior is retrained, any other continuous or discrete style conditioning can be
+swapped in without touching the synthesis backbone.
 
 ### Style encoder fine-tuning
 
@@ -228,7 +232,9 @@ export TARGETSEC_DATA_ROOT=/path/to/parent/of/MSP-Podcast-1.10
 
 The directory it points at is expected to contain `mel_spectograms/{Train,Development,Test1}/`,
 `Audio/Audio/`, `Audio/MSP-Podcast-1.10/hubert-km100/parsed_with_spkrEmbeds/` and
-`emotion_embeddings/`.
+`emotion_embeddings/`. Evaluators and demo generation expect seven Train prototypes under
+`Audio/MSP-Podcast-1.10/avgclass_emo_embeds/Train/`, named `1.npy` through `7.npy`.
+Use a fresh output directory for each benchmark.
 
 Scripts under `eval/` and `tools/` still carry cluster-specific *defaults* for output directories;
 the ones used in the pipeline above take them as arguments instead. Run every script from the
@@ -240,11 +246,9 @@ repository root.
 PYTHONPATH="$PWD" pytest tests -q
 ```
 
-Ten checks, no GPU, corpus or network required. They cover the two failure modes that invalidated
-an earlier revision: that the mel reconstruction loss and the CCC emotion loss both carry
-gradients rather than being computed and discarded, that the torch mel still matches the
-TacotronSTFT that wrote every cached `*_mel.pt`, and that the loaders refuse to be pointed at
-Test1.
+The tests check the mel reconstruction and CCC emotion loss gradients, agreement between the
+torch mel and TacotronSTFT, isolation of the training split, and use of Train prototypes during
+evaluation. The TacotronSTFT comparison uses the legacy CUDA preprocessing path.
 
 ---
 

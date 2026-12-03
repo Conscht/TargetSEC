@@ -5,9 +5,9 @@ x = np.arange(1, 8)
 
 # Data
 models = ["HiFiGAN", "EmoConv-Diff", "Uncert", "TargetSEC"]
-# HiFiGAN and TargetSEC recomputed on the leak-free split: full MSP-Podcast
-# Test1, 16,903 utterances per level, from each run's metadata.jsonl.
-#   TargetSEC = LDM epoch 341   (eval_outputs/FULL_targetsec_ep341_test1)
+# Archived MSP-Podcast Test1 results, 16,903 utterances per level.
+#   TargetSEC = LDM epoch 341, using Test1-derived arousal prototypes at inference
+#               (eval_outputs/FULL_targetsec_ep341_test1)
 #   HiFiGAN   = our reimplementation, epoch 99, L_SER detached
 #               (eval_outputs/FULL_baseline_ep99_test1)
 # EmoConv-Diff and Uncert are unchanged -- cited from their papers.
