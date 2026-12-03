@@ -111,6 +111,8 @@ figure{margin:1.5rem 0 0}
 figure svg,figure img{display:block;width:100%;max-width:100%;height:auto}
 figure img{border:1px solid var(--line);border-radius:10px;background:#fff}
 figcaption{font-size:.87rem;color:var(--fg-3);margin-top:.8rem}
+.figure-link{display:block}
+.figure-link:hover img{border-color:var(--accent)}
 .arch{margin-top:1.6rem}
 .arch a{display:block}
 .arch img{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px}
@@ -172,6 +174,17 @@ table.data tbody tr.ours td{font-weight:600}
 table.data td.best{color:var(--ok);font-weight:600}
 caption{caption-side:bottom;text-align:left;font-size:.85rem;color:var(--fg-3);padding-top:11px}
 
+.section-links{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem 1.15rem;
+  margin-top:.95rem;font-size:.88rem;color:var(--fg-2)}
+.section-links a{color:inherit;text-decoration-color:var(--line-2)}
+.section-links a:hover{color:var(--accent);text-decoration-color:currentColor}
+.archive{border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  margin-top:1.45rem;padding:.7rem 1rem}
+.archive summary{cursor:pointer;color:var(--fg-2);font-weight:500}
+.archive summary:hover{color:var(--accent)}
+.archive .tablescroll,.archive p{margin-top:1rem}
+.archive p:last-child{margin-bottom:0}
+
 .note{border-left:3px solid var(--accent);padding:3px 0 3px 17px;color:var(--fg-2);
   font-size:.95rem;margin:1.3rem 0}
 pre{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;
@@ -229,6 +242,11 @@ footer{border-top:1px solid var(--line);padding-block:2.2rem 3.8rem;font-size:.8
         src="https://img.shields.io/badge/licence-MIT-2E7D54?style=for-the-badge"></a>
     </span>
   </nav>
+  <nav class="section-links" aria-label="Evaluation sections">
+    <a href="#results">Arousal control</a>
+    <a href="#ablation">Style priors</a>
+    <a href="#listening-study">Listening study</a>
+  </nav>
 </header>
 
 <section>
@@ -256,8 +274,9 @@ footer{border-top:1px solid var(--line);padding-block:2.2rem 3.8rem;font-size:.8
   <h2>Audio examples</h2>
   <p>Compare TargetSEC with the HiFi-GAN baseline on five MSP-Podcast Test1 utterances. Select a
   source, then play the original recording or a conversion at target arousal levels 1&ndash;7.</p>
-  <p>The examples are the first five utterances from a fixed-seed random sample, taken from the
-  full evaluation. All clips are RMS-normalised to &minus;26&nbsp;dBFS for playback.</p>
+  <p>The examples are the first five utterances from a fixed-seed random sample of the
+  archived evaluation, which used Test1-derived prototypes. All clips are RMS-normalised to
+  &minus;26&nbsp;dBFS for playback.</p>
 
   <div class="demo">
     <div class="srcrow" id="srcrow" role="group" aria-label="Choose a source utterance"></div>
@@ -274,13 +293,34 @@ footer{border-top:1px solid var(--line);padding-block:2.2rem 3.8rem;font-size:.8
 </section>
 
 <section id="results">
-  <h2>Results</h2>
-  <p>TargetSEC and the HiFi-GAN reimplementation were evaluated on all 16,903 MSP-Podcast Test1
-  utterances at seven target arousal levels: 118,321 conversions per system. Results for
-  EmoConv-Diff and Uncert are taken from their publications.</p>
-  <p>The archived TargetSEC and learned-prior ablation results used Test1-derived arousal
-  prototypes at inference. The current evaluation code uses Train-derived prototypes.</p>
+  <h2>Arousal control</h2>
+  <p>We evaluated all 16,903 MSP-Podcast Test1 utterances at seven requested arousal levels.
+  The rerun with precomputed Train prototypes preserves the main benchmark result. TargetSEC has
+  lower overall arousal error and higher estimated speech quality than the archived HiFi-GAN
+  reimplementation.</p>
 
+  <figure>
+    <a class="figure-link" href="analysis/target-vs-predicted-arousal.png">
+      <img src="analysis/target-vs-predicted-arousal.png" width="1980" height="756" loading="lazy"
+        alt="Predicted arousal across seven targets for the four learned priors and archived HiFi-GAN.
+        TargetSEC's arousal prediction rises from level 2 to level 6 and falls at level 7.">
+    </a>
+    <figcaption>Mean arousal predictions from the MSP-Podcast recogniser (left) and mean probability
+    of anger or happiness from the independent IEMOCAP recogniser (right). Shading gives pointwise
+    95% confidence intervals from resampling speakers. The dotted diagonal marks the requested
+    arousal in the left panel.</figcaption>
+  </figure>
+
+  <p style="margin-top:1.4rem">From level 6 to level 7, TargetSEC's mean arousal estimate and its
+  independent IEMOCAP activation score both fall. Overall IEMOCAP rank correlations are similar
+  for TargetSEC and HiFi-GAN. The HiFi-GAN reference uses its archived checkpoint, which was
+  selected after an earlier Test1 sweep.</p>
+
+  <details class="archive">
+  <summary>Archived benchmark with Test1 prototypes</summary>
+  <p>These are the earlier benchmark results. TargetSEC and the learned-prior ablations used
+  Test1-derived prototypes in that evaluation. Results for EmoConv-Diff and Uncert come from
+  their publications.</p>
   <div class="tablescroll">
   <table class="data">
     <thead><tr>
@@ -299,38 +339,32 @@ footer{border-top:1px solid var(--line);padding-block:2.2rem 3.8rem;font-size:.8
     labels is 9.8%.</caption>
   </table>
   </div>
+  <p>In this archived benchmark, independent IEMOCAP Spearman correlations were 0.450 for
+  TargetSEC and 0.325 for HiFi-GAN. ECAPA-TDNN speaker similarities were 0.351 and 0.370,
+  respectively. The <a href="arousal-results.png">archived per-target figure</a> shows arousal
+  error and WVMOS.</p>
+  </details>
+</section>
 
-  <p style="margin-top:1.7rem">With an independent recogniser trained on IEMOCAP, target arousal
-  has a Spearman correlation of <strong>&rho;&nbsp;=&nbsp;0.450</strong> with the predicted probability of high arousal
-  for TargetSEC and 0.325 for the HiFi-GAN baseline. ECAPA-TDNN speaker similarity is
-  0.351&nbsp;&plusmn;&nbsp;0.12 for TargetSEC and 0.370 for the baseline, compared with 0.05 for
-  random speaker pairs.</p>
-
-  <p class="note">TargetSEC has lower mean absolute arousal error for <strong>58 of 60</strong>
-  Test1 speakers. A paired <em>t</em>-test on speaker means gives p&nbsp;&lt;&nbsp;10<sup>&minus;19</sup>.
-  This comparison covers the evaluated checkpoints; variation across training seeds was not measured.</p>
+<section id="ablation">
+  <h2>How the style prior changes arousal</h2>
+  <p>We keep the decoder fixed and compare MLP and diffusion priors with and without speaker
+  conditioning. With Train prototypes, diffusion lowers arousal error for both matched pairs and
+  widens the gap between the calmest and most activated requests in the in-domain recogniser.
+  The MLP variants score higher on WVMOS.</p>
 
   <figure>
-    <img src="arousal-results.png" alt="Grouped bar charts of arousal error and WVMOS for four
-      systems at target levels 1 to 7. TargetSEC has the highest WVMOS at every level and the highest
-      arousal error among the four systems at level 7.">
-    <figcaption>Arousal error (left) and WVMOS (right) by target level. TargetSEC improves on the
-    HiFi-GAN baseline on both metrics at levels 1&ndash;6; its arousal error increases at level 7.</figcaption>
+    <a class="figure-link" href="analysis/arousal-distributions.png">
+      <img src="analysis/arousal-distributions.png" width="1620" height="1260" loading="lazy"
+        alt="Median and percentile ranges of predicted arousal at each target for the MLP and
+        diffusion priors, each with and without speaker conditioning.">
+    </a>
+    <figcaption>Predicted arousal across individual utterances. Lines show the median, dark bands
+    span the 25th to 75th percentiles, and light bands span the 5th to 95th percentiles.</figcaption>
   </figure>
-</section>
 
-<section>
-  <h2>Limitations</h2>
-  <p>At target arousal level 7, TargetSEC's mean squared error rises to 0.148, compared with
-  0.110&ndash;0.123 for the three baselines.</p>
-
-  <p>TargetSEC preserves the source utterance's duration and has no duration predictor. This may
-  limit its ability to represent extreme arousal, where changes in speech rate can matter.
-  Evaluating a duration model would help establish how much this contributes to the higher error.</p>
-</section>
-
-<section>
-  <h2>Ablation study</h2>
+  <details class="archive">
+  <summary>Archived ablation scores with Test1 prototypes</summary>
   <div class="tablescroll">
   <table class="data">
     <thead><tr>
@@ -346,9 +380,37 @@ footer{border-top:1px solid var(--line);padding-block:2.2rem 3.8rem;font-size:.8
     <caption>All variants use the same decoder; the style prior and speaker conditioning vary.</caption>
   </table>
   </div>
-  <p style="margin-top:1.5rem">Diffusion and speaker conditioning each reduce arousal error in this
-  comparison. The MLP variants score higher on WVMOS, illustrating the trade-off between predicted
-  speech quality and arousal accuracy.</p>
+  </details>
+</section>
+
+<section id="listening-study">
+  <h2>What listeners heard</h2>
+  <p>Ten listeners compared the original study clips at arousal levels 1, 4 and 7. TargetSEC won
+  <strong>67.9%</strong> of decisive naturalness votes overall and <strong>80.7%</strong> at
+  level 7. At that level, naturalness MOS was <strong>2.64 versus 1.78</strong> for HiFi-GAN.
+  Judgments of which clip better matched the requested arousal were inconclusive.</p>
+
+  <figure>
+    <a class="figure-link" href="analysis/listening-preferences-by-target.png">
+      <img src="analysis/listening-preferences-by-target.png" width="1386" height="803" loading="lazy"
+        alt="TargetSEC's share of decisive votes at arousal levels 1, 4 and 7. Naturalness preference
+        reaches 81% at level 7, while preference for target arousal is near 50%.">
+    </a>
+    <figcaption>Error bars show 95% confidence intervals from resampling listeners and source
+    utterances. The dashed line marks equal preference. The level-7 naturalness preference
+    remains significant after Holm adjustment (<em>p</em>&nbsp;=&nbsp;.006).</figcaption>
+  </figure>
+
+  <p style="margin-top:1.4rem">The clips heard by listeners had the same RMS level. At level 7,
+  HiFi-GAN had higher median voiced pitch. The study leaves open whether pitch influenced their
+  judgments. These clips came from the archived Test1-prototype evaluation.</p>
+</section>
+
+<section>
+  <h2>Limitations</h2>
+  <p>TargetSEC preserves the source utterance's duration. Whether changing duration would improve
+  conversion at the strongest arousal levels remains open. Evaluation covers the saved
+  checkpoints, and the listening study sampled three of the seven target levels.</p>
 </section>
 
 <section>
